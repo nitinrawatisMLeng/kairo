@@ -324,6 +324,29 @@ img {
     50% { opacity: 0.45; }
 }
 
+.activity-indicator {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+}
+
+.activity-icon {
+    display: flex;
+    align-items: center;
+    opacity: 0.75;
+    flex-shrink: 0;
+}
+
+.activity-label {
+    font-size: 11px;
+    font-weight: 500;
+    opacity: 0.9;
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 /* Side content containers */
 .side-content {
     display: flex;

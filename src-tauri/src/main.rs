@@ -36,6 +36,7 @@ mod gpu_stats;
 mod fps_counter;
 mod quick_toggles;
 mod legacy_migration;
+mod activity;
 
 use tauri::Manager;
 use windows::Win32::System::Console::SetConsoleCtrlHandler;
@@ -316,6 +317,7 @@ fn main() {
             crate::utils::init_settings_cache(app.handle());
             agent_api::start(app.handle().clone());
             phone::start(app.handle().clone());
+            activity::start(app.handle().clone());
 
             #[cfg(not(debug_assertions))]
             std::thread::spawn(crate::uninstall_registry::heal_uninstall_registration);

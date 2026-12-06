@@ -76,7 +76,10 @@ pub fn get_local_ip() -> String {
 }
 
 fn gen_pin() -> String {
-    "2066".to_string()
+    use std::collections::hash_map::RandomState;
+    use std::hash::{BuildHasher, Hasher};
+    let h = RandomState::new().build_hasher();
+    format!("{:04}", h.finish() % 10_000)
 }
 
 fn make_tls_acceptor() -> tokio_rustls::TlsAcceptor {

@@ -44,6 +44,9 @@ import {
   HardDrive,
   Gpu,
   Gauge,
+  ClipboardCopy,
+  Hammer,
+  Copy,
 } from "lucide-react";
 import { setVisibleInterval } from "./hooks/visibleInterval";
 
@@ -379,6 +382,11 @@ function App() {
     if (eventPeekTimeoutRef.current) clearTimeout(eventPeekTimeoutRef.current);
     eventPeekTimeoutRef.current = setTimeout(() => setEventPeek(false), duration);
   }, []);
+
+  const [activityText, setActivityText] = useState<string | null>(null);
+  const [activityKind, setActivityKind] = useState<string>("clipboard");
+  const activityTimerRef = useRef<any>(null);
+  const activityCooldownRef = useRef<Record<string, number>>({});
 
   const [notchMode, setNotchMode] = useState(() => {
     const raw = localStorage.getItem("kairo-notch-mode") || "fixed";
@@ -1496,6 +1504,27 @@ function App() {
     return () => { unlisten.then(fn => fn()); };
   }, []);
 
+  // Listen for system activity events (clipboard, processes, etc.)
+  useEffect(() => {
+    const unlisten = listen<{ kind: string; label: string }>("system-activity", (event) => {
+      const { kind, label } = event.payload;
+      const now = Date.now();
+      const cooldown = activityCooldownRef.current;
+      const key = `${kind}:${label}`;
+      if (cooldown[key] && now - cooldown[key] < 15_000) return;
+      cooldown[key] = now;
+      if (activityTimerRef.current) clearTimeout(activityTimerRef.current);
+      setActivityText(label);
+      setActivityKind(kind);
+      if (notchMode === 'peek') triggerEventPeek(3000);
+      activityTimerRef.current = setTimeout(() => setActivityText(null), 3000);
+    });
+    return () => {
+      unlisten.then(fn => fn());
+      if (activityTimerRef.current) clearTimeout(activityTimerRef.current);
+    };
+  }, [notchMode, triggerEventPeek]);
+
   const [mediaSessions, setMediaSessions] = useState<MediaSession[]>([]);
   useEffect(() => {
     const unlisten = listen<typeof mediaSessions>("media-sessions", (event) => setMediaSessions(event.payload ?? []));
@@ -1960,6 +1989,7 @@ function App() {
     if ((showPowerPulse || showLowBatteryPulse) && !isHovered) return 200;
 
     let w = 140 + dualClockExtra + (agentWings ? (isMusicMode ? 24 : 56) : 0);
+    if (activityText && !isHovered && !isMusicMode) w = Math.max(w, 200);
     if (isMusicMode) {
       if (settingsVisualizerEnabled && isPlaying) w += 30;
       if (settingsAlbumArtEnabled) w += 30;
@@ -2415,6 +2445,22 @@ function App() {
                                       {isTimerRunning || isTimerFinished
                                         ? formatTimerTime(timerSeconds)
                                         : <StopwatchReadout base={stopwatch.base} startedAt={stopwatch.startedAt} precise={false} />}
+                                    </motion.span>
+                                  ) : activityText && !isHovered ? (
+                                    <motion.span
+                                      key="activity"
+                                      className="time activity-indicator"
+                                      initial={{ rotateX: -90, opacity: 0 }}
+                                      animate={{ rotateX: 0, opacity: 1 }}
+                                      exit={{ rotateX: 90, opacity: 0 }}
+                                      transition={{ type: "spring", stiffness: 600, damping: 30 }}
+                                    >
+                                      <span className="activity-icon">
+                                        {activityKind === 'clipboard' ? <ClipboardCopy size={10} strokeWidth={2.2} /> :
+                                         activityKind === 'process' ? <Hammer size={10} strokeWidth={2.2} /> :
+                                         <Copy size={10} strokeWidth={2.2} />}
+                                      </span>
+                                      <span className="activity-label">{activityText}</span>
                                     </motion.span>
                                   ) : (
                                     <motion.span
