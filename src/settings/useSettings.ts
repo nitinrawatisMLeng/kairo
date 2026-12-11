@@ -161,7 +161,7 @@ export function useSettings() {
     () => localStorage.getItem("kairo-dock-adaptive") === "true"
   );
   const [autoPopupInterval, setAutoPopupInterval] = useState(
-    () => Number(localStorage.getItem("kairo-dock-auto-popup") || "0")
+    () => localStorage.getItem("kairo-dock-auto-popup") || "0"
   );
   const [dockWinNumberEnabled, setDockWinNumberEnabled] = useState(
     () => localStorage.getItem("kairo-dock-win-number-enabled") !== "false"
@@ -809,9 +809,9 @@ export function useSettings() {
     saveSetting("kairo-dock-adaptive", String(next));
   };
 
-  const setAutoPopupIntervalValue = (seconds: number) => {
-    setAutoPopupInterval(seconds);
-    saveSetting("kairo-dock-auto-popup", String(seconds));
+  const setAutoPopupIntervalValue = (value: string) => {
+    setAutoPopupInterval(value);
+    saveSetting("kairo-dock-auto-popup", value);
   };
 
   const toggleDockWinNumber = () => {
@@ -898,6 +898,7 @@ export function useSettings() {
   const handleThemeModeChange = async (mode: string) => {
     setThemeMode(mode);
     saveSetting("kairo-theme-mode", mode);
+    saveSetting("kairo-theme-preset", "");
 
     if (mode === "adaptive") {
       try {
@@ -977,6 +978,7 @@ export function useSettings() {
     saveSetting("kairo-theme-brightness", String(preset.brightness));
     saveSetting("kairo-theme-accent", "custom");
     saveSetting("kairo-theme-accent-color", preset.accent);
+    saveSetting("kairo-theme-preset", preset.name.toLowerCase());
     if (preset.startIcon) {
       saveSetting("kairo-start-icon", preset.startIcon);
     }

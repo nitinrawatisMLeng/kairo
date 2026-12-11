@@ -150,6 +150,7 @@ function DockAppIcon({ src, alt, kairo }: { src: string | undefined; alt: string
 function resolveStartIcon(startIcon: string): string {
   if (startIcon === "windows") return "/windows.svg";
   if (startIcon === "batman") return "/batman.svg";
+  if (startIcon === "doomsday") return "/doomsday.svg";
   if (startIcon.startsWith("custom:")) return startIcon.slice("custom:".length);
   return "/kairo.gif";
 }
@@ -467,7 +468,7 @@ const Dock = memo(function Dock() {
   const [trayFlyoutOpen, setTrayFlyoutOpen] = useState(false);
   const trayRequestedRef = useRef(false);
   const [dockAdaptive, setDockAdaptive] = useState(() => localStorage.getItem("kairo-dock-adaptive") === "true");
-  const [autoPopupInterval, setAutoPopupInterval] = useState(() => Number(localStorage.getItem("kairo-dock-auto-popup") || "0"));
+  const [autoPopup, setAutoPopup] = useState(() => localStorage.getItem("kairo-dock-auto-popup") || "0");
   const [startIcon, setStartIcon] = useState(() => localStorage.getItem("kairo-start-icon") || "default");
   const [isMaximized, setIsMaximized] = useState(false);
   const [dockMixedReorder, setDockMixedReorder] = useState(() => localStorage.getItem("kairo-dock-mixed-reorder") === "true");
@@ -558,14 +559,58 @@ const Dock = memo(function Dock() {
     ));
 
   useEffect(() => {
-    if (!autoPopupInterval || dockMode === 'fixed') return;
-    const ms = autoPopupInterval * 1000;
+    if (dockMode === 'fixed' || autoPopup === '0' || autoPopup === 'smart') return;
+    const seconds = Number(autoPopup);
+    if (!seconds) return;
+    const ms = seconds * 1000;
     const timer = setInterval(() => {
       setInteractionState('active');
       setTimeout(() => setInteractionState('grace'), 3000);
     }, ms);
     return () => clearInterval(timer);
-  }, [autoPopupInterval, dockMode]);
+  }, [autoPopup, dockMode]);
+
+  // Smart auto-popup: peek the dock when window state changes (maximized, overlap, focus)
+  const smartCooldownRef = useRef(0);
+  const prevOverlappedRef = useRef(isOverlapped);
+  const prevMaximizedRef = useRef(isMaximized);
+  const isOverlappedRef = useRef(isOverlapped);
+  isOverlappedRef.current = isOverlapped;
+
+  useEffect(() => {
+    if (autoPopup !== 'smart' || dockMode === 'fixed') return;
+    const wasOverlapped = prevOverlappedRef.current;
+    const wasMaximized = prevMaximizedRef.current;
+    prevOverlappedRef.current = isOverlapped;
+    prevMaximizedRef.current = isMaximized;
+
+    const shouldPeek =
+      (!wasOverlapped && isOverlapped) ||
+      (!wasMaximized && isMaximized);
+
+    if (shouldPeek) {
+      const now = Date.now();
+      if (now - smartCooldownRef.current > 2000) {
+        smartCooldownRef.current = now;
+        setInteractionState('active');
+        setTimeout(() => setInteractionState('grace'), 2500);
+      }
+    }
+  }, [autoPopup, dockMode, isOverlapped, isMaximized]);
+
+  useEffect(() => {
+    if (autoPopup !== 'smart' || dockMode === 'fixed') return;
+    const unlisten = listen("windows-changed", () => {
+      if (!isOverlappedRef.current) return;
+      const now = Date.now();
+      if (now - smartCooldownRef.current > 3000) {
+        smartCooldownRef.current = now;
+        setInteractionState('active');
+        setTimeout(() => setInteractionState('grace'), 2000);
+      }
+    });
+    return () => { unlisten.then(f => f()); };
+  }, [autoPopup, dockMode]);
 
   // Adaptive mode (fixed dock): stretch to a full-width taskbar while a window is maximized.
   const isAdaptive = dockAdaptive && dockMode === 'fixed' && isMaximized && isExpanded && !isHidden;
@@ -687,7 +732,7 @@ const Dock = memo(function Dock() {
       const adaptive = getVal("kairo-dock-adaptive", "false");
       setDockAdaptive(adaptive === "true");
 
-      setAutoPopupInterval(Number(getVal("kairo-dock-auto-popup", "0")) || 0);
+      setAutoPopup(getVal("kairo-dock-auto-popup", "0") || "0");
 
       const startIconVal = getVal("kairo-start-icon", "default") || "default";
       setStartIcon(startIconVal);
@@ -1509,7 +1554,7 @@ const Dock = memo(function Dock() {
                       handleAppClick(startItem);
                     }}
                   >
-                    <img src={resolveStartIcon(startIcon)} alt="Start" className={startIcon === "default" ? "kairo-icon-img" : startIcon === "batman" ? "batman-icon-img" : "kairo-icon-img start-img"} style={startIcon.startsWith("custom:") ? { borderRadius: "8px" } : undefined} draggable={false} />
+                    <img src={resolveStartIcon(startIcon)} alt="Start" className={startIcon === "default" ? "kairo-icon-img" : startIcon === "batman" ? "batman-icon-img" : startIcon === "doomsday" ? "doomsday-icon-img" : "kairo-icon-img start-img"} style={startIcon.startsWith("custom:") ? { borderRadius: "8px" } : undefined} draggable={false} />
                   </motion.div>
                 </motion.div>
               )}

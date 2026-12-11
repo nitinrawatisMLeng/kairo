@@ -6,6 +6,7 @@ mod state;
 mod utils;
 mod capture;
 mod windows_accent;
+mod windows_theme;
 mod services;
 mod commands;
 mod monitors;
@@ -260,6 +261,10 @@ fn main() {
             sync_windows_accent,
             restore_windows_accent,
             windows_accent_backup_exists,
+            sync_windows_theme,
+            restore_windows_theme,
+            windows_theme_backup_exists,
+            get_windows_theme_is_light,
             wallpaper::is_backdrop_covered,
             get_monitors,
             get_dock_mode_for_window,

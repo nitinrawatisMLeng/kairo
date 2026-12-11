@@ -5,7 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import "./App.css";
 import "./surfaces.css";
-import { initTheme } from "./theme";
+import { initTheme, THEME_PRESETS, hexToHsl, hslToHex, type ThemePreset } from "./theme";
 import { PlayIcon, PauseIcon, SkipBackIcon, SkipForwardIcon, VolumeLowIcon, VolumeHighIcon, MusicNoteIcon } from "./icons";
 import { CompactMediaPlayer } from "./CompactMediaPlayer";
 import { artTheme, FALLBACK_THEME, type ArtTheme } from "./music/palette";
@@ -22,7 +22,7 @@ import { NotchTour, TOUR_STEPS } from "./components/NotchTour";
 import { useStopwatch } from "./hooks/useStopwatch";
 import { t as translate, useT } from "./i18n";
 import { NotchShelf, useShelf } from "./components/NotchShelf";
-import { parseCcLayout, parsePanelOrder, resolveCcLayout, type CcKind } from "./panelOrder";
+import { parseCcLayout, parsePanelOrder, resolveCcLayout, type CcKind, type CcLayout } from "./panelOrder";
 import { NotchProgressBorder } from "./components/NotchProgressBorder";
 import { SurfaceShape } from "./components/SurfaceShape";
 import { playAgentSound } from "./agentSounds";
@@ -446,6 +446,12 @@ function App() {
   const wifiConnected = wifiStatus?.connected ?? false;
   const [bluetoothEnabled, setBluetoothEnabled] = useState(true);
   const [settingsLegacyMode, setSettingsLegacyMode] = useState(() => localStorage.getItem("kairo-legacy-mode") === "true");
+  const [activePreset, setActivePreset] = useState(() => localStorage.getItem("kairo-theme-preset") || "");
+  const [themeTileSize, setThemeTileSize] = useState<'small' | 'medium' | 'large'>(() => (localStorage.getItem("kairo-theme-tile-size") as 'small' | 'medium' | 'large') || 'medium');
+  const [ccTileSize, setCcTileSize] = useState<'small' | 'medium' | 'large'>(() => (localStorage.getItem("kairo-cc-tile-size") as 'small' | 'medium' | 'large') || 'medium');
+  const [ccReorderMode, setCcReorderMode] = useState(false);
+  const ccDragId = useRef<string | null>(null);
+  const [ccDragOver, setCcDragOver] = useState<string | null>(null);
   const [ccView, setCcView] = useState<'main' | 'wifi' | 'bluetooth' | 'audio' | 'phone'>('main');
   const showConnections = !settingsLegacyMode && ccView !== 'main' && ccView !== 'phone';
   const showPhone = !settingsLegacyMode && ccView === 'phone';
@@ -1739,6 +1745,14 @@ function App() {
     }
   }, [dockMode]);
 
+  const toggleDockEnabled = useCallback((e: React.MouseEvent) => {
+    e.stopPropagation();
+    const next = !dockEnabled;
+    setDockEnabled(next);
+    localStorage.setItem("kairo-dock-enabled", String(next));
+    invoke("save_setting", { key: "kairo-dock-enabled", value: String(next) }).catch(() => {});
+  }, [dockEnabled]);
+
   const toggleNotchModeSetting = useCallback(async (e: React.MouseEvent) => {
     e.stopPropagation();
     const nextMode = notchMode === "fixed" ? "smart" : notchMode === "smart" ? "peek" : "fixed";
@@ -1759,7 +1773,60 @@ function App() {
     else setCcView('bluetooth');
   }, [settingsLegacyMode]);
 
+  const ccTileDragStart = useCallback((id: string) => {
+    ccDragId.current = id;
+  }, []);
 
+  const ccTileDragEnd = useCallback(() => {
+    ccDragId.current = null;
+    setCcDragOver(null);
+  }, []);
+
+  const ccTileDrop = useCallback((targetId: string) => {
+    const srcId = ccDragId.current;
+    if (!srcId || srcId === targetId) { ccTileDragEnd(); return; }
+    const tiles = [...ccResolved.tiles];
+    const srcIdx = tiles.indexOf(srcId);
+    const tgtIdx = tiles.indexOf(targetId);
+    if (srcIdx < 0 || tgtIdx < 0) { ccTileDragEnd(); return; }
+    tiles.splice(srcIdx, 1);
+    tiles.splice(tgtIdx, 0, srcId);
+    const next: CcLayout = { ...ccLayout, tiles };
+    setCcLayout(next);
+    const json = JSON.stringify(next);
+    localStorage.setItem("kairo-cc-layout", json);
+    invoke("save_setting", { key: "kairo-cc-layout", value: json }).catch(() => {});
+    ccTileDragEnd();
+  }, [ccResolved.tiles, ccLayout, ccTileDragEnd]);
+
+  const ccTileProps = useCallback((id: string) => {
+    if (!ccReorderMode) return {};
+    return {
+      draggable: true,
+      onDragStart: (e: React.DragEvent) => { e.dataTransfer.effectAllowed = 'move'; ccTileDragStart(id); },
+      onDragEnd: ccTileDragEnd,
+      onDragOver: (e: React.DragEvent) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setCcDragOver(id); },
+      onDragLeave: () => setCcDragOver((p: string | null) => p === id ? null : p),
+      onDrop: (e: React.DragEvent) => { e.preventDefault(); ccTileDrop(id); },
+    };
+  }, [ccReorderMode, ccTileDragStart, ccTileDragEnd, ccTileDrop]);
+
+  const applyPresetFromNotch = useCallback((preset: ThemePreset) => {
+    const save = (key: string, value: string) => {
+      localStorage.setItem(key, value);
+      invoke("save_setting", { key, value }).catch(() => {});
+    };
+    save("kairo-theme-mode", "custom");
+    save("kairo-theme-color", preset.color);
+    save("kairo-theme-saturation", String(preset.saturation));
+    save("kairo-theme-brightness", String(preset.brightness));
+    save("kairo-theme-accent", "custom");
+    save("kairo-theme-accent-color", preset.accent);
+    const name = preset.name.toLowerCase();
+    save("kairo-theme-preset", name);
+    setActivePreset(name);
+    if (preset.startIcon) save("kairo-start-icon", preset.startIcon);
+  }, []);
 
   const toggleCalendarMode = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -2011,10 +2078,17 @@ function App() {
     if (kairoMode === 'calendar') return settingsCalendarEnabled ? (caldav.connected ? 350 : 310) : 262;
     if (kairoMode === 'command-center') {
       if (!isHovered) return 36;
-      const tileRows = Math.ceil(ccResolved.tiles.length / 2);
-      const tilesH = tileRows ? tileRows * 42 + (tileRows - 1) * 10 + 14 : 0;
+      const tileH = ccTileSize === 'small' ? 42 : ccTileSize === 'large' ? 58 : 42;
+      const cols = ccTileSize === 'small' ? 4 : 2;
+      const tileCount = ccResolved.tiles.length;
+      const hasTheme = ccResolved.tiles.includes('theme');
+      const regularTiles = hasTheme ? tileCount - 1 : tileCount;
+      const tileRows = Math.ceil(regularTiles / cols);
+      const themeRowH = hasTheme ? (themeTileSize === 'large' ? 90 : themeTileSize === 'small' ? 56 : 68) + 10 : 0;
+      const tilesH = tileRows ? tileRows * tileH + (tileRows - 1) * (ccTileSize === 'small' ? 8 : 10) + 14 + themeRowH : 0;
+      const headerH = tileCount ? 28 : 0;
       const slidersH = ccResolved.sliders.length ? ccResolved.sliders.length * 22 + (ccResolved.sliders.length - 1) * 12 + 14 : 0;
-      return 46 + tilesH + slidersH;
+      return 46 + headerH + tilesH + slidersH;
     }
     if (kairoMode === 'status') return 36;
     if (isMusicMode && isHovered) {
@@ -2658,15 +2732,37 @@ function App() {
                       </div>
                     </div>
 
+                    {/* Grid Controls */}
+                    <div className="cc-grid-header" style={ccResolved.tiles.length ? undefined : { display: 'none' }}>
+                      {(['small', 'medium', 'large'] as const).map((s) => (
+                        <div
+                          key={s}
+                          className={`cc-grid-size-btn${ccTileSize === s ? ' active-size' : ''}`}
+                          onClick={(e) => { e.stopPropagation(); setCcTileSize(s); localStorage.setItem("kairo-cc-tile-size", s); }}
+                          title={s}
+                        >
+                          {s[0].toUpperCase()}
+                        </div>
+                      ))}
+                      <div
+                        className={`cc-grid-reorder-btn${ccReorderMode ? ' active-reorder' : ''}`}
+                        onClick={(e) => { e.stopPropagation(); setCcReorderMode((p) => !p); }}
+                        title="Reorder"
+                      >
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>
+                      </div>
+                    </div>
+
                     {/* Pills Grid */}
-                    <div className="cc-pills-grid" style={ccResolved.tiles.length ? undefined : { display: 'none' }}>
+                    <div className={`cc-pills-grid cc-size-${ccTileSize}${ccReorderMode ? ' cc-reorder-mode' : ''}`} style={ccResolved.tiles.length ? undefined : { display: 'none' }}>
                       {/* Wi-Fi Pill */}
                       <div
-                        className={`cc-pill-tile ${showLan || wifiEnabled ? 'active' : ''}`}
+                        className={`cc-pill-tile ${showLan || wifiEnabled ? 'active' : ''}${ccDragId.current === 'network' ? ' cc-dragging' : ''}${ccDragOver === 'network' ? ' cc-drag-over' : ''}`}
                         style={ccStyle("tiles", "network")}
                         {...tip(!showLan && wifiConnected && wifiStatus?.name ? wifiStatus.name : undefined)}
-                        onClick={(e) => { e.stopPropagation(); if (showLan) invoke('open_ethernet_settings'); else toggleWifi(); }}
-                        onContextMenu={handleWifiRightClick}
+                        onClick={(e) => { e.stopPropagation(); if (ccReorderMode) return; if (showLan) invoke('open_ethernet_settings'); else toggleWifi(); }}
+                        onContextMenu={ccReorderMode ? undefined : handleWifiRightClick}
+                        {...ccTileProps('network')}
                       >
                         <div className="cc-pill-icon-wrapper">
                           {showLan ? <EthernetIcon /> : <WifiIcon enabled={wifiEnabled} connected={wifiConnected} />}
@@ -2682,9 +2778,10 @@ function App() {
 
                       {/* Dock Mode Pill */}
                       <div
-                        className={`cc-pill-tile ${dockMode === 'fixed' ? 'active' : ''}`}
+                        className={`cc-pill-tile ${dockMode === 'fixed' ? 'active' : ''}${ccDragId.current === 'dock-mode' ? ' cc-dragging' : ''}${ccDragOver === 'dock-mode' ? ' cc-drag-over' : ''}`}
                         style={ccStyle("tiles", "dock-mode")}
-                        onClick={toggleDockModeSetting}
+                        onClick={(e) => { e.stopPropagation(); if (!ccReorderMode) toggleDockModeSetting(e); }}
+                        {...ccTileProps('dock-mode')}
                       >
                         <div className="cc-pill-icon-wrapper">
                           <DockIcon />
@@ -2695,13 +2792,41 @@ function App() {
                         </div>
                       </div>
 
+                      {/* Dock Toggle Pill */}
+                      <div
+                        className={`cc-pill-tile ${dockEnabled ? 'active' : ''}${ccDragId.current === 'dock-toggle' ? ' cc-dragging' : ''}${ccDragOver === 'dock-toggle' ? ' cc-drag-over' : ''}`}
+                        style={ccStyle("tiles", "dock-toggle")}
+                        onClick={(e) => { if (!ccReorderMode) toggleDockEnabled(e); }}
+                        {...ccTileProps('dock-toggle')}
+                      >
+                        <div className="cc-pill-icon-wrapper">
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <rect x="2" y="14" width="20" height="8" rx="2" />
+                            {dockEnabled ? (
+                              <>
+                                <line x1="6" y1="18" x2="6.01" y2="18" strokeWidth="3" strokeLinecap="round" />
+                                <line x1="10" y1="18" x2="10.01" y2="18" strokeWidth="3" strokeLinecap="round" />
+                                <line x1="14" y1="18" x2="14.01" y2="18" strokeWidth="3" strokeLinecap="round" />
+                              </>
+                            ) : (
+                              <line x1="2" y1="2" x2="22" y2="22" strokeWidth="2" />
+                            )}
+                          </svg>
+                        </div>
+                        <div className="cc-pill-info">
+                          <span className="cc-pill-title">{t("cc.dock")}</span>
+                          <span className="cc-pill-status">{dockEnabled ? t("common.on") : t("common.off")}</span>
+                        </div>
+                      </div>
+
                       {/* Bluetooth Pill */}
                       <div
-                        className={`cc-pill-tile ${bluetoothEnabled ? 'active' : ''}`}
+                        className={`cc-pill-tile ${bluetoothEnabled ? 'active' : ''}${ccDragId.current === 'bluetooth' ? ' cc-dragging' : ''}${ccDragOver === 'bluetooth' ? ' cc-drag-over' : ''}`}
                         style={ccStyle("tiles", "bluetooth")}
                         {...tip(bluetoothEnabled && bluetoothNames.length > 0 ? bluetoothNames.join(", ") : undefined)}
-                        onClick={(e) => { e.stopPropagation(); toggleBluetooth(); }}
-                        onContextMenu={handleBluetoothRightClick}
+                        onClick={(e) => { e.stopPropagation(); if (!ccReorderMode) toggleBluetooth(); }}
+                        onContextMenu={ccReorderMode ? undefined : handleBluetoothRightClick}
+                        {...ccTileProps('bluetooth')}
                       >
                         <div className="cc-pill-icon-wrapper">
                           <BluetoothIcon />
@@ -2725,9 +2850,10 @@ function App() {
 
                       {/* Notch Mode Pill */}
                       <div
-                        className={`cc-pill-tile ${notchMode === 'fixed' ? 'active' : ''}`}
+                        className={`cc-pill-tile ${notchMode === 'fixed' ? 'active' : ''}${ccDragId.current === 'notch-mode' ? ' cc-dragging' : ''}${ccDragOver === 'notch-mode' ? ' cc-drag-over' : ''}`}
                         style={ccStyle("tiles", "notch-mode")}
-                        onClick={toggleNotchModeSetting}
+                        onClick={(e) => { e.stopPropagation(); if (!ccReorderMode) toggleNotchModeSetting(e); }}
+                        {...ccTileProps('notch-mode')}
                       >
                         <div className="cc-pill-icon-wrapper">
                           <NotchIcon />
@@ -2740,9 +2866,10 @@ function App() {
 
                       {/* Phone Pill */}
                       <div
-                        className="cc-pill-tile"
+                        className={`cc-pill-tile${ccDragId.current === 'phone' ? ' cc-dragging' : ''}${ccDragOver === 'phone' ? ' cc-drag-over' : ''}`}
                         style={ccStyle("tiles", "phone")}
-                        onClick={(e) => { e.stopPropagation(); setCcView('phone'); }}
+                        onClick={(e) => { e.stopPropagation(); if (!ccReorderMode) setCcView('phone'); }}
+                        {...ccTileProps('phone')}
                       >
                         <div className="cc-pill-icon-wrapper">
                           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12" y2="18"/></svg>
@@ -2753,6 +2880,55 @@ function App() {
                         </div>
                         <span className="cc-pill-more" onClick={(e) => { e.stopPropagation(); setCcView('phone'); }}>›</span>
                       </div>
+
+                      {/* Theme Pill */}
+                      {!settingsLegacyMode && (
+                        <div
+                          className={`cc-pill-tile cc-theme-pill${ccDragId.current === 'theme' ? ' cc-dragging' : ''}${ccDragOver === 'theme' ? ' cc-drag-over' : ''}`}
+                          style={ccStyle("tiles", "theme")}
+                          onClick={(e) => e.stopPropagation()}
+                          {...ccTileProps('theme')}
+                        >
+                          <div className="cc-theme-header">
+                            <div className="cc-theme-header-left">
+                              <div className="cc-pill-icon-wrapper">
+                                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+                              </div>
+                              <span className="cc-pill-title">{t("cc.theme")}</span>
+                            </div>
+                            <div
+                              className="cc-theme-size-btn"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const sizes = ['small', 'medium', 'large'] as const;
+                                const idx = sizes.indexOf(themeTileSize as typeof sizes[number]);
+                                const next = sizes[(idx + 1) % sizes.length];
+                                setThemeTileSize(next);
+                                localStorage.setItem("kairo-theme-tile-size", next);
+                              }}
+                              title={themeTileSize === 'small' ? 'S' : themeTileSize === 'large' ? 'L' : 'M'}
+                            >
+                              {themeTileSize === 'small' ? 'S' : themeTileSize === 'large' ? 'L' : 'M'}
+                            </div>
+                          </div>
+                          <div className={`cc-theme-tile size-${themeTileSize}`}>
+                            {THEME_PRESETS.map((preset) => {
+                              const bg = hslToHex(hexToHsl(preset.color).h, preset.saturation * 100, Math.max(preset.brightness * 100, 12));
+                              return (
+                                <div
+                                  key={preset.name}
+                                  className={`cc-theme-dot${activePreset === preset.name.toLowerCase() ? ' active' : ''}`}
+                                  style={{ background: bg }}
+                                  title={preset.name}
+                                  onClick={(e) => { e.stopPropagation(); applyPresetFromNotch(preset); }}
+                                >
+                                  {themeTileSize === 'large' && <span className="cc-theme-dot-label">{preset.name}</span>}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
                     </div>
 
 

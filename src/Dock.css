@@ -509,6 +509,19 @@ body {
   filter: drop-shadow(0 0 4px rgba(240, 196, 25, 0.6));
 }
 
+.dock-icon .doomsday-icon-img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 6px rgba(224, 64, 251, 0.7));
+  animation: doomsday-pulse 3s ease-in-out infinite;
+}
+
+@keyframes doomsday-pulse {
+  0%, 100% { filter: drop-shadow(0 0 6px rgba(224, 64, 251, 0.7)); }
+  50% { filter: drop-shadow(0 0 12px rgba(124, 77, 255, 0.9)) drop-shadow(0 0 4px rgba(224, 64, 251, 0.5)); }
+}
+
 .dock-icon img.solid-icon {
   width: 22px;
   height: 22px;
@@ -1107,4 +1120,60 @@ body {
 
 .preview-fallback-glyph {
   opacity: 0.5;
+}
+
+/* ── Doomsday Theme – Dock Effects ── */
+
+.preset-doomsday .dock {
+  box-shadow:
+    0 -2px 20px rgba(124, 77, 255, 0.25),
+    0 0 40px rgba(224, 64, 251, 0.06),
+    inset 0 1px 0 rgba(224, 64, 251, 0.12);
+}
+
+.preset-doomsday .dock::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 15%;
+  right: 15%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(224, 64, 251, 0.5), rgba(124, 77, 255, 0.5), transparent);
+  animation: doomsday-dock-glow 4s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 10;
+}
+
+@keyframes doomsday-dock-glow {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 0.8; }
+}
+
+.preset-doomsday .dock-icon:hover {
+  filter: drop-shadow(0 0 8px rgba(224, 64, 251, 0.4));
+}
+
+.preset-doomsday .window-dots .active-indicator {
+  background: #e040fb !important;
+  box-shadow: 0 0 4px rgba(224, 64, 251, 0.6);
+}
+
+.preset-doomsday .attention-badge {
+  background: linear-gradient(135deg, #7c4dff, #e040fb) !important;
+  box-shadow: 0 0 6px rgba(224, 64, 251, 0.5);
+}
+
+.preset-doomsday .tooltip {
+  background: rgba(26, 10, 46, 0.9) !important;
+  border: 1px solid rgba(224, 64, 251, 0.2);
+  box-shadow: 0 4px 16px rgba(124, 77, 255, 0.2);
+}
+
+.preset-doomsday .preview-tooltip {
+  box-shadow: 0 8px 32px rgba(124, 77, 255, 0.3), 0 0 1px rgba(224, 64, 251, 0.3);
+}
+
+.preset-doomsday .context-menu {
+  border: 1px solid rgba(224, 64, 251, 0.15) !important;
+  box-shadow: 0 8px 32px rgba(124, 77, 255, 0.25) !important;
 }

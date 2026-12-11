@@ -109,6 +109,7 @@ export const THEME_PRESETS: ThemePreset[] = [
   { name: "Latte", color: "#c0742d", saturation: 0.18, brightness: 0.95, accent: "#b8641c" },
   { name: "Mist", color: "#0a84ff", saturation: 0.2, brightness: 0.95, accent: "#0a6ee0" },
   { name: "Batman", color: "#1f1f28", saturation: 0.05, brightness: 0.07, accent: "#f0c419", seasonal: true, startIcon: "batman" },
+  { name: "Doomsday", color: "#1a0a2e", saturation: 0.45, brightness: 0.06, accent: "#e040fb", seasonal: true, startIcon: "doomsday" },
 ];
 
 export const DEFAULT_ACCENT_COLOR = "#0a84ff";
@@ -344,6 +345,11 @@ export async function applyTheme(
     root.classList.remove('theme-light', 'theme-custom', 'theme-adaptive');
   }
 
+  // Preset-specific CSS classes for themed effects (glow, animations).
+  const activePreset = localStorage.getItem("kairo-theme-preset") || "";
+  THEME_PRESETS.forEach((p) => root.classList.remove(`preset-${p.name.toLowerCase()}`));
+  if (activePreset) root.classList.add(`preset-${activePreset}`);
+
   await Promise.all([
     applyAccent(
       root,
@@ -422,6 +428,7 @@ export function initTheme(options: { backdrop?: boolean } = {}) {
     'kairo-theme-brightness',
     'kairo-theme-accent',
     'kairo-theme-accent-color',
+    'kairo-theme-preset',
     'kairo-theme-style',
     'kairo-glass-wallpaper',
     'kairo-legacy-mode',

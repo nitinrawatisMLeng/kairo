@@ -18,6 +18,7 @@ const SEARCH_PROVIDERS = ["windows", "cmdpal", "ptrun", "raycast", "shortcut"];
 const START_ICON_PRESETS = [
   { key: "default", src: "/kairo.gif", label: "Kairo" },
   { key: "windows", src: "/windows.svg", label: "Windows" },
+  { key: "doomsday", src: "/doomsday.svg", label: "Doomsday" },
 ];
 
 const startIconTileStyle = (active: boolean): CSSProperties => ({
@@ -75,8 +76,8 @@ interface DockTabProps {
   toggleDockIconOnly: () => void;
   dockAdaptive: boolean;
   toggleDockAdaptive: () => void;
-  autoPopupInterval: number;
-  setAutoPopupIntervalValue: (seconds: number) => void;
+  autoPopupInterval: string;
+  setAutoPopupIntervalValue: (value: string) => void;
   startIcon: string;
   handleStartIconChange: (icon: string) => void;
   dockWinNumberEnabled: boolean;
@@ -198,12 +199,13 @@ export function DockTab({
             {dockMode !== "fixed" && <HideDelay />}
 
             {dockMode !== "fixed" && (
-              <SettingRow icon={Timer} label={t("dock.autoPopup")} desc={t("dock.autoPopup.desc")}>
+              <SettingRow icon={Timer} label={t("dock.autoPopup")} desc={t(`dock.autoPopup.${autoPopupInterval === "smart" ? "smart" : "desc"}`)}>
                 <Dropdown
-                  value={String(autoPopupInterval)}
-                  onChange={(v) => setAutoPopupIntervalValue(Number(v))}
+                  value={autoPopupInterval}
+                  onChange={setAutoPopupIntervalValue}
                   options={[
                     { value: "0", label: t("common.off") },
+                    { value: "smart", label: t("common.smart") },
                     { value: "5", label: `5 ${t("common.seconds")}` },
                     { value: "10", label: `10 ${t("common.seconds")}` },
                     { value: "15", label: `15 ${t("common.seconds")}` },

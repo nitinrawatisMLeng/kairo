@@ -15,7 +15,7 @@ export function parsePanelOrder(raw: string | null | undefined): PanelId[] | nul
   }
 }
 
-export const CC_TILES = ["network", "dock-mode", "bluetooth", "notch-mode", "phone"] as const;
+export const CC_TILES = ["network", "dock-mode", "dock-toggle", "bluetooth", "notch-mode", "phone", "theme"] as const;
 export const CC_SLIDERS = ["volume", "brightness"] as const;
 
 export type CcKind = "tiles" | "sliders";

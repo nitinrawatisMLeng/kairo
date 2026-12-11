@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="dg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7c4dff"/>
+      <stop offset="100%" stop-color="#e040fb"/>
+    </linearGradient>
+  </defs>
+  <!-- Hexagonal shield outline -->
+  <path d="M32 4L56 18v28L32 60 8 46V18z" fill="none" stroke="url(#dg)" stroke-width="3.5" stroke-linejoin="round"/>
+  <!-- Inner hexagon glow -->
+  <path d="M32 10L50 21v22L32 54 14 43V21z" fill="rgba(124,77,255,0.12)" stroke="url(#dg)" stroke-width="1" stroke-linejoin="round"/>
+  <!-- Stylized "D" letterform -->
+  <path d="M24 22h6c7.5 0 13.5 4.5 13.5 10S37.5 42 30 42h-6z" fill="none" stroke="#e040fb" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M24 22v20" stroke="#e040fb" stroke-width="3" stroke-linecap="round"/>
+  <!-- Energy dots -->
+  <circle cx="32" cy="14" r="1.5" fill="#e040fb" opacity="0.8"/>
+  <circle cx="32" cy="50" r="1.5" fill="#7c4dff" opacity="0.8"/>
+</svg>

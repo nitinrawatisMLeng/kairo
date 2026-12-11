@@ -4,6 +4,7 @@ import { SettingSection } from "./SettingSection";
 import { Dropdown } from "./Dropdown";
 import { useT } from "../i18n";
 import { WindowsAccentSync } from "./WindowsAccentSync";
+import { WindowsStartTheme } from "./WindowsStartTheme";
 import { GlassWallpaper } from "./GlassWallpaper";
 import { THEME_PRESETS, hexToHsl, hslToHex, type ThemePreset } from "../theme";
 
@@ -181,6 +182,8 @@ export function AppearanceTab({
           <WindowsAccentSync color={themeAccentColor} />
           </>
         )}
+
+        <WindowsStartTheme themeMode={themeMode} />
 
         {showCustomColor && (
           <SettingRow icon={Droplet} label={t("appearance.color")} desc={t("appearance.color.desc")}>
