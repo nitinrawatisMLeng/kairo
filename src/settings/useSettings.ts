@@ -169,6 +169,15 @@ export function useSettings() {
   const [dockMixedReorder, setDockMixedReorder] = useState(
     () => localStorage.getItem("kairo-dock-mixed-reorder") === "true"
   );
+  const [dockWidgetsEnabled, setDockWidgetsEnabled] = useState(
+    () => localStorage.getItem("kairo-dock-widgets-enabled") !== "false"
+  );
+  const [dockWidgets, setDockWidgets] = useState<string[]>(() => {
+    try {
+      const val = localStorage.getItem("kairo-dock-widgets");
+      return val ? JSON.parse(val) : ["battery", "volume", "clock", "quick-toggles"];
+    } catch { return ["battery", "volume", "clock", "quick-toggles"]; }
+  });
   const [dockMode, setDockMode] = useState(() => {
     const raw = localStorage.getItem("kairo-dock-mode") || "smart";
     return raw === "auto-hide" ? "smart" : raw;
@@ -792,6 +801,20 @@ export function useSettings() {
     saveSetting("kairo-dock-mixed-reorder", String(next));
   };
 
+  const toggleDockWidgets = () => {
+    const next = !dockWidgetsEnabled;
+    setDockWidgetsEnabled(next);
+    saveSetting("kairo-dock-widgets-enabled", String(next));
+  };
+
+  const toggleDockWidget = (id: string) => {
+    const next = dockWidgets.includes(id)
+      ? dockWidgets.filter(w => w !== id)
+      : [...dockWidgets, id];
+    setDockWidgets(next);
+    saveSetting("kairo-dock-widgets", JSON.stringify(next));
+  };
+
   const toggleDockIconOnly = () => {
     const next = !dockIconOnly;
     setDockIconOnly(next);
@@ -1239,6 +1262,10 @@ export function useSettings() {
     toggleDockWinNumber,
     dockMixedReorder,
     toggleDockMixedReorder,
+    dockWidgetsEnabled,
+    toggleDockWidgets,
+    dockWidgets,
+    toggleDockWidget,
 
     monitors,
     dockMonitorMode,

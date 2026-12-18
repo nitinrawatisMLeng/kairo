@@ -4,14 +4,12 @@ import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { Effect, EffectState } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { Settings, Palette, PanelTop, Monitor, Layers, Info } from "lucide-react";
+import { Settings, Palette, Monitor, Layers, Info } from "lucide-react";
 import { WindowControls } from "./components/WindowControls";
 import {
   useSettings,
   GeneralTab,
   AppearanceTab,
-  NotchTab,
-  CalendarSyncPage,
   DockTab,
   OverlaysTab,
   AboutTab,
@@ -26,7 +24,6 @@ const appWindow = getCurrentWebviewWindow();
 const TABS: { id: SettingsTab; labelKey: string; icon: typeof Settings }[] = [
   { id: "general", labelKey: "tabs.general", icon: Settings },
   { id: "appearance", labelKey: "tabs.appearance", icon: Palette },
-  { id: "notch", labelKey: "tabs.notch", icon: PanelTop },
   { id: "dock", labelKey: "tabs.dock", icon: Monitor },
   { id: "overlays", labelKey: "tabs.overlays", icon: Layers },
   { id: "about", labelKey: "tabs.about", icon: Info },
@@ -42,9 +39,7 @@ function SettingsApp() {
   }, []);
 
   useEffect(() => {
-    const unlisten = listen<string>("settings-navigate", (e) => {
-      if (e.payload === "calendar-sync") setActiveTab("calendar-sync");
-    });
+    const unlisten = listen<string>("settings-navigate", () => {});
     return () => {
       unlisten.then((fn) => fn());
     };
@@ -85,7 +80,7 @@ function SettingsApp() {
           {TABS.map(({ id, labelKey, icon: Icon }) => (
             <button
               key={id}
-              className={`sidebar-tab ${activeTab === id || (id === "notch" && activeTab === "calendar-sync") ? "active" : ""}`}
+              className={`sidebar-tab ${activeTab === id ? "active" : ""}`}
               onClick={() => setActiveTab(id)}
             >
               <div className="sidebar-tab-icon">
@@ -142,83 +137,6 @@ function SettingsApp() {
               handleScaleChange={settings.handleScaleChange}
             />
           )}
-          {activeTab === "calendar-sync" && <CalendarSyncPage onBack={() => setActiveTab("notch")} />}
-          {activeTab === "notch" && (
-            <NotchTab
-              onOpenCalendarSync={() => setActiveTab("calendar-sync")}
-              notchMode={settings.notchMode}
-              setNotchModeValue={settings.setNotchModeValue}
-              monitors={settings.monitors}
-              notchMonitorMode={settings.notchMonitorMode}
-              setNotchMonitorModeValue={settings.setNotchMonitorModeValue}
-              notchMonitorId={settings.notchMonitorId}
-              setNotchMonitorIdValue={settings.setNotchMonitorIdValue}
-              notchModeByMonitor={settings.notchModeByMonitor}
-              setNotchModeForMonitor={settings.setNotchModeForMonitor}
-              replaceNotchModes={settings.replaceNotchModesByMonitor}
-              calendarEnabled={settings.calendarEnabled}
-              toggleCalendar={settings.toggleCalendar}
-              timerEnabled={settings.timerEnabled}
-              toggleTimerEnabled={settings.toggleTimerEnabled}
-              timerSoundEnabled={settings.timerSoundEnabled}
-              toggleTimerSound={settings.toggleTimerSound}
-              notchTimerProgress={settings.notchTimerProgress}
-              toggleNotchTimerProgress={settings.toggleNotchTimerProgress}
-              stopwatchEnabled={settings.stopwatchEnabled}
-              toggleStopwatchEnabled={settings.toggleStopwatchEnabled}
-              legacyMode={settings.legacyMode}
-              dualClockEnabled={settings.dualClockEnabled}
-              toggleDualClock={settings.toggleDualClock}
-              dualClockZone={settings.dualClockZone}
-              dualClockLabel={settings.dualClockLabel}
-              selectDualClockZone={settings.selectDualClockZone}
-              musicModeEnabled={settings.musicModeEnabled}
-              toggleMusicMode={settings.toggleMusicMode}
-              musicCompactNotch={settings.musicCompactNotch}
-              toggleMusicCompactNotch={settings.toggleMusicCompactNotch}
-              mediaLayout={settings.mediaLayout}
-              toggleMediaLayout={settings.toggleMediaLayout}
-              mediaAmbienceEnabled={settings.mediaAmbienceEnabled}
-              toggleAmbience={settings.toggleAmbience}
-              mediaCompactGlowEnabled={settings.mediaCompactGlowEnabled}
-              toggleCompactGlow={settings.toggleCompactGlow}
-              artworkThemeEnabled={settings.mediaArtworkThemeEnabled}
-              toggleArtworkTheme={settings.toggleArtworkTheme}
-              agentApi={settings.agentApi}
-              toggleAgentApi={settings.toggleAgentApi}
-              notchScrollVolume={settings.notchScrollVolume}
-              toggleNotchScrollVolume={settings.toggleNotchScrollVolume}
-              shelfPersist={settings.shelfPersist}
-              toggleShelfPersist={settings.toggleShelfPersist}
-              rememberMode={settings.rememberMode}
-              toggleRememberMode={settings.toggleRememberMode}
-              panelControlCenter={settings.panelControlCenter}
-              togglePanelControlCenter={settings.togglePanelControlCenter}
-              panelShelf={settings.panelShelf}
-              togglePanelShelf={settings.togglePanelShelf}
-              panelOrder={settings.panelOrder}
-              reorderPanels={settings.reorderPanels}
-              resetPanelOrder={settings.resetPanelOrder}
-              ccLayout={settings.ccLayout}
-              changeCcLayout={settings.changeCcLayout}
-              resetCcLayout={settings.resetCcLayout}
-              weatherEnabled={settings.weatherEnabled}
-              toggleWeather={settings.toggleWeather}
-              tempUnitFahrenheit={settings.tempUnitFahrenheit}
-              toggleTempUnit={settings.toggleTempUnit}
-              cityName={settings.cityName}
-              cityQuery={settings.cityQuery}
-              setCityQuery={settings.setCityQuery}
-              citySearchResults={settings.citySearchResults}
-              showCityDropdown={settings.showCityDropdown}
-              setShowCityDropdown={settings.setShowCityDropdown}
-              selectCity={settings.selectCity}
-              handleCityClear={settings.handleCityClear}
-              statusWidgets={settings.statusWidgets}
-              handleWidgetsChange={settings.handleWidgetsChange}
-              hasBattery={settings.hasBattery}
-            />
-          )}
           {activeTab === "dock" && (
             <DockTab
               dockEnabled={settings.dockEnabled}
@@ -270,6 +188,10 @@ function SettingsApp() {
               dockModeByMonitor={settings.dockModeByMonitor}
               setDockModeForMonitor={settings.setDockModeForMonitor}
               replaceDockModes={settings.replaceDockModesByMonitor}
+              dockWidgetsEnabled={settings.dockWidgetsEnabled}
+              toggleDockWidgets={settings.toggleDockWidgets}
+              dockWidgets={settings.dockWidgets}
+              toggleDockWidget={settings.toggleDockWidget}
             />
           )}
           {activeTab === "overlays" && (

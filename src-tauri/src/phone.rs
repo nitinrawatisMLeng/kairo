@@ -111,8 +111,10 @@ fn make_tls_acceptor() -> tokio_rustls::TlsAcceptor {
 
 /// Start all servers (HTTP, HTTPS, WS, WSS) as background tokio tasks.
 pub fn start(app_handle: AppHandle) {
+    let saved_pin = crate::utils::get_setting_str(&app_handle, "kairo-phone-pin")
+        .filter(|p| p.len() >= 4 && p.chars().all(|c| c.is_ascii_digit()));
     let state: State = Arc::new(Mutex::new(Inner {
-        pin: gen_pin(),
+        pin: saved_pin.unwrap_or_else(gen_pin),
         paired: false,
         client_name: None,
         app_handle,
@@ -154,15 +156,26 @@ pub fn get_phone_status() -> PhoneStatus {
     }
 }
 
-/// Force-disconnect + generate a new PIN (invalidates the old one).
+/// Force-disconnect the phone. The PIN stays the same (user-set or first-run).
 #[tauri::command]
 pub fn phone_disconnect() {
     if let Some(s) = PHONE.get() {
         let mut g = s.lock().unwrap();
         g.paired = false;
         g.client_name = None;
-        g.pin = gen_pin();
     }
+}
+
+/// Let the user set a persistent PIN. Saves to settings so it survives restarts.
+#[tauri::command]
+pub fn set_phone_pin(app: AppHandle, pin: String) -> Result<(), String> {
+    if pin.len() < 4 || !pin.chars().all(|c| c.is_ascii_digit()) {
+        return Err("PIN must be at least 4 digits".into());
+    }
+    if let Some(s) = PHONE.get() {
+        s.lock().unwrap().pin = pin.clone();
+    }
+    crate::commands::save_setting(app, "kairo-phone-pin".into(), serde_json::Value::String(pin))
 }
 
 // === WebSocket server ==================================================
@@ -255,13 +268,12 @@ async fn handle_ws<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(stre
         }
     }
 
-    // Client disconnected — reset state and generate a fresh PIN.
+    // Client disconnected — reset paired state but keep the PIN.
     {
         let mut g = state.lock().unwrap();
         if g.paired {
             g.paired = false;
             g.client_name = None;
-            g.pin = gen_pin();
         }
     }
     let _ = app_handle.emit("phone-disconnected", ());

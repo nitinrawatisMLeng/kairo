@@ -387,18 +387,17 @@ body {
   justify-content: center;
   gap: 12px;
   padding: 8px 8px;
-  border-radius: 18px 18px 0 0;
+  border-radius: 18px;
   background: var(--kairo-bg, rgba(0, 0, 0, 0.8));
-  border: none;
+  border: 1px solid rgba(255, 255, 255, 0.08);
   color: var(--kairo-text, white);
   position: relative;
   z-index: 2;
   transform-origin: bottom center;
   pointer-events: auto;
-  /* No CSS transition on padding: framer-motion animates the size, and a running
-     padding transition makes it measure the wrong target and snap at the end. */
+  margin-bottom: 8px;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35), 0 1px 6px rgba(0, 0, 0, 0.2);
   overflow: visible;
-  /* Re-enable pointer events for the dock itself */
 }
 
 .dock.dock-impacted {
@@ -428,36 +427,7 @@ body {
   flex-shrink: 0;
 }
 
-.dock::before,
-.dock::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  width: 13px;
-  height: 13px;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
-
-.dock.dock-expanded::before,
-.dock.dock-expanded::after {
-  opacity: 1;
-}
-
-.dock::before {
-  left: -13px;
-  -webkit-mask-image: radial-gradient(circle at 0% 0%, transparent 12.5px, black 13px);
-  mask-image: radial-gradient(circle at 0% 0%, transparent 12.5px, black 13px);
-  background: var(--kairo-bg, rgba(0, 0, 0, 0.8));
-}
-
-.dock::after {
-  right: -13px;
-  -webkit-mask-image: radial-gradient(circle at 100% 0%, transparent 12.5px, black 13px);
-  mask-image: radial-gradient(circle at 100% 0%, transparent 12.5px, black 13px);
-  background: var(--kairo-bg, rgba(0, 0, 0, 0.8));
-}
+/* Flare ears removed — dock is now a floating pill */
 
 .dock-icon-wrapper {
   position: relative;
@@ -1003,6 +973,11 @@ body {
 }
 
 /* Light mode overrides for Dock */
+.light-mode .dock {
+  border-color: rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.12), 0 1px 6px rgba(0, 0, 0, 0.08);
+}
+
 .light-mode .dock-icon {
   background: linear-gradient(135deg, rgba(0, 0, 0, 0.04) 0%, rgba(0, 0, 0, 0.01) 100%);
   border-color: rgba(0, 0, 0, 0.08);

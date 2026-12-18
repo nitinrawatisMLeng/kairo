@@ -15,7 +15,8 @@ export function parsePanelOrder(raw: string | null | undefined): PanelId[] | nul
   }
 }
 
-export const CC_TILES = ["network", "dock-mode", "dock-toggle", "bluetooth", "notch-mode", "phone", "theme"] as const;
+export const CC_TILES = ["network", "dock-mode", "dock-toggle", "bluetooth", "notch-mode", "phone"] as const;
+export const CC_ALL_TILES = ["network", "dock-mode", "dock-toggle", "bluetooth", "notch-mode", "phone", "airplane", "mic", "hotspot", "settings", "restart"] as const;
 export const CC_SLIDERS = ["volume", "brightness"] as const;
 
 export type CcKind = "tiles" | "sliders";
@@ -26,9 +27,9 @@ export const CC_DEFAULTS: Record<CcKind, readonly string[]> = {
   sliders: CC_SLIDERS,
 };
 
-function valid(saved: unknown, defaults: readonly string[]): string[] | undefined {
+function valid(saved: unknown, allowed: readonly string[]): string[] | undefined {
   if (!Array.isArray(saved)) return undefined;
-  return Array.from(new Set(saved.filter((id): id is string => defaults.includes(id as string))));
+  return Array.from(new Set(saved.filter((id): id is string => allowed.includes(id as string))));
 }
 
 export function parseCcLayout(raw: string | null | undefined): CcLayout {
@@ -36,7 +37,7 @@ export function parseCcLayout(raw: string | null | undefined): CcLayout {
   try {
     const parsed = JSON.parse(raw);
     return {
-      tiles: valid(parsed?.tiles, CC_TILES),
+      tiles: valid(parsed?.tiles, CC_ALL_TILES),
       sliders: valid(parsed?.sliders, CC_SLIDERS),
     };
   } catch {

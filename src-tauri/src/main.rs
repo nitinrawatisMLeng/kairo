@@ -300,7 +300,8 @@ fn main() {
             ics::ics_remove_link,
             ics::ics_detect,
             phone::get_phone_status,
-            phone::phone_disconnect
+            phone::phone_disconnect,
+            phone::set_phone_pin
         ])
         .setup(|app| {
             startup::mark("setup started");

@@ -13,6 +13,7 @@ import { PlayIcon, PauseIcon, SkipBackIcon, SkipForwardIcon } from './icons';
 import { setVisibleInterval } from "./hooks/visibleInterval";
 import { appAttention } from "./attention";
 import { ApplicationHub } from "./components/ApplicationHub";
+import { WIDGET_COMPONENTS, parseDockWidgets, type DockWidgetId } from "./components/DockWidgets";
 
 export interface AppInfo {
   name: string;
@@ -152,7 +153,7 @@ function resolveStartIcon(startIcon: string): string {
   if (startIcon === "batman") return "/batman.svg";
   if (startIcon === "doomsday") return "/doomsday.svg";
   if (startIcon.startsWith("custom:")) return startIcon.slice("custom:".length);
-  return "/kairo.gif";
+  return "/kairo.svg";
 }
 
 // Stable module-level constants so object references never change between renders,
@@ -472,6 +473,8 @@ const Dock = memo(function Dock() {
   const [startIcon, setStartIcon] = useState(() => localStorage.getItem("kairo-start-icon") || "default");
   const [isMaximized, setIsMaximized] = useState(false);
   const [dockMixedReorder, setDockMixedReorder] = useState(() => localStorage.getItem("kairo-dock-mixed-reorder") === "true");
+  const [dockWidgetsEnabled, setDockWidgetsEnabled] = useState(() => localStorage.getItem("kairo-dock-widgets-enabled") !== "false");
+  const [dockWidgets, setDockWidgets] = useState<DockWidgetId[]>(() => parseDockWidgets(localStorage.getItem("kairo-dock-widgets")));
   const [mixedOrder, setMixedOrder] = useState<string[]>([]);
   const [previewData, setPreviewData] = useState<{ id: string, previews: { hwnd: number, title: string, image: string }[] } | null>(null);
   const [isDockHovered, setIsDockHovered] = useState(false);
@@ -740,6 +743,9 @@ const Dock = memo(function Dock() {
       const mixedReorder = getVal("kairo-dock-mixed-reorder", "false");
       setDockMixedReorder(mixedReorder === "true");
 
+      setDockWidgetsEnabled(getVal("kairo-dock-widgets-enabled", "true") !== "false");
+      setDockWidgets(parseDockWidgets(getVal("kairo-dock-widgets", null)));
+
       const scaleVal = getVal("kairo-scale");
       if (scaleVal !== null) setScale(parseFloat(scaleVal));
 
@@ -825,6 +831,8 @@ const Dock = memo(function Dock() {
       "kairo-dock-adaptive": setDockAdaptive,
       "kairo-start-icon": setStartIcon,
       "kairo-dock-mixed-reorder": setDockMixedReorder,
+      "kairo-dock-widgets-enabled": (v) => setDockWidgetsEnabled(v !== false && v !== "false"),
+      "kairo-dock-widgets": (v) => setDockWidgets(parseDockWidgets(typeof v === "string" ? v : null)),
       "kairo-scale": setScale,
     }
   );
@@ -1485,28 +1493,21 @@ const Dock = memo(function Dock() {
           className={`dock ${isExpanded && !isHidden ? 'dock-expanded' : ''} ${isImpacted && !isExpanded && !isHidden ? 'dock-impacted' : ''} ${dockIconOnly ? 'dock-icon-only' : ''} ${dockIconShape === 'circle' ? 'dock-icons-circle' : ''} ${isAdaptive ? 'dock-adaptive' : ''}`}
           onMouseEnter={() => setIsDockHovered(true)}
           onMouseLeave={() => { setIsDockHovered(false); setHoveredApp(null); setPressedApp(null); }}
-        initial={{ y: -800, opacity: 1, width: 34, height: 34, borderTopLeftRadius: 17, borderTopRightRadius: 17, borderBottomLeftRadius: 17, borderBottomRightRadius: 17 }}
+        initial={{ y: -800, opacity: 1, width: 34, height: 34, borderRadius: 17 }}
         animate={{
           y: !isReady ? -800 : (isHidden ? 100 : 0),
           width: isExpanded && !isHidden ? (isAdaptive ? adaptiveWidth : 'auto') : 34,
           height: isExpanded && !isHidden ? 'auto' : 34,
-          borderTopLeftRadius: (isImpacted || isExpanded) && !isHidden ? 18 : 17,
-          borderTopRightRadius: (isImpacted || isExpanded) && !isHidden ? 18 : 17,
-          borderBottomLeftRadius: (isImpacted || isExpanded) && !isHidden ? 0 : 17,
-          borderBottomRightRadius: (isImpacted || isExpanded) && !isHidden ? 0 : 17,
+          borderRadius: (isImpacted || isExpanded) && !isHidden ? 18 : 17,
           opacity: 1,
           scale: scale,
         }}
         transition={{
           y: { type: "spring", stiffness: 400, damping: 35, mass: 0.8 },
-          // Critically damped so the dock grows and settles without wobbling
           width: DOCK_SPRING,
           height: DOCK_SPRING,
           layout: isDragging ? { duration: 0 } : { type: "spring", stiffness: 300, damping: 35 },
-          borderTopLeftRadius: DOCK_SPRING,
-          borderTopRightRadius: DOCK_SPRING,
-          borderBottomLeftRadius: DOCK_SPRING,
-          borderBottomRightRadius: DOCK_SPRING,
+          borderRadius: DOCK_SPRING,
           opacity: { type: "tween", duration: 0.2 },
           scale: { duration: 0 },
         }}
@@ -1515,9 +1516,9 @@ const Dock = memo(function Dock() {
       >
         <SurfaceShape
           edge="bottom"
-          flare={isExpanded && !isHidden ? 13 : 0}
+          flare={0}
           radius={(isImpacted || isExpanded) && !isHidden ? 18 : 17}
-          edgeRadius={(isImpacted || isExpanded) && !isHidden ? 0 : 17}
+          edgeRadius={(isImpacted || isExpanded) && !isHidden ? 18 : 17}
         />
         <AnimatePresence>
           {isExpanded && (
@@ -1897,6 +1898,18 @@ const Dock = memo(function Dock() {
                   </Reorder.Item>
                 ))}
               </Reorder.Group>
+              )}
+
+              {dockWidgetsEnabled && dockWidgets.length > 0 && !dockIconOnly && (
+                <>
+                  <div className="dock-group-divider" />
+                  <div className="dock-widgets-section">
+                    {dockWidgets.map(id => {
+                      const Widget = WIDGET_COMPONENTS[id];
+                      return Widget ? <Widget key={id} /> : null;
+                    })}
+                  </div>
+                </>
               )}
 
               {dockShowDesktop && (

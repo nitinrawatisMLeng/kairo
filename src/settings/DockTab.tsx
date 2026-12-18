@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ChangeEvent, CSSProperties } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Monitor, Eye, EyeOff, BellDot, Square, Search, Shuffle, MonitorCheck, CalendarDays, Maximize2, Keyboard, Sparkles, RotateCcw, LayoutGrid, Trash2, HardDrive, ChevronUp, TextSearch, Timer } from "lucide-react";
+import { Monitor, Eye, EyeOff, BellDot, Square, Search, Shuffle, MonitorCheck, CalendarDays, Maximize2, Keyboard, Sparkles, RotateCcw, LayoutGrid, Trash2, HardDrive, ChevronUp, TextSearch, Timer, Gauge, Volume2, Sun, Clock, Wifi, Cpu, Music } from "lucide-react";
 import { SettingRow } from "./SettingRow";
 import { SettingSection } from "./SettingSection";
 import { Dropdown } from "./Dropdown";
@@ -16,7 +16,7 @@ import { DockIconShape } from "./DockIconShape";
 const SEARCH_PROVIDERS = ["windows", "cmdpal", "ptrun", "raycast", "shortcut"];
 
 const START_ICON_PRESETS = [
-  { key: "default", src: "/kairo.gif", label: "Kairo" },
+  { key: "default", src: "/kairo.svg", label: "Kairo" },
   { key: "windows", src: "/windows.svg", label: "Windows" },
   { key: "doomsday", src: "/doomsday.svg", label: "Doomsday" },
 ];
@@ -92,6 +92,10 @@ interface DockTabProps {
   dockModeByMonitor: Record<string, string>;
   setDockModeForMonitor: (monitorId: string, mode: string | null) => void;
   replaceDockModes: (next: Record<string, string>) => void;
+  dockWidgetsEnabled: boolean;
+  toggleDockWidgets: () => void;
+  dockWidgets: string[];
+  toggleDockWidget: (id: string) => void;
 }
 
 export function DockTab({
@@ -144,6 +148,10 @@ export function DockTab({
   dockModeByMonitor,
   setDockModeForMonitor,
   replaceDockModes,
+  dockWidgetsEnabled,
+  toggleDockWidgets,
+  dockWidgets,
+  toggleDockWidget,
 }: DockTabProps) {
   const t = useT();
   const perMonitor = usePerMonitor(dockMode, dockModeByMonitor, replaceDockModes, monitors);
@@ -376,6 +384,68 @@ export function DockTab({
               </>
             )}
 
+          </SettingSection>
+
+          <SettingSection id="dock-widgets" title={t("dock.section.widgets")}>
+            <SettingRow icon={Gauge} label={t("dock.widgets")} desc={t("dock.widgets.desc")}>
+              <label className="toggle-switch">
+                <input type="checkbox" checked={dockWidgetsEnabled} onChange={toggleDockWidgets} />
+                <span className="slider"></span>
+              </label>
+            </SettingRow>
+
+            {dockWidgetsEnabled && (
+              <>
+                <SettingRow icon={Gauge} label={t("dock.widget.battery")} desc={t("dock.widget.battery.desc")}>
+                  <label className="toggle-switch">
+                    <input type="checkbox" checked={dockWidgets.includes("battery")} onChange={() => toggleDockWidget("battery")} />
+                    <span className="slider"></span>
+                  </label>
+                </SettingRow>
+
+                <SettingRow icon={Volume2} label={t("dock.widget.volume")} desc={t("dock.widget.volume.desc")}>
+                  <label className="toggle-switch">
+                    <input type="checkbox" checked={dockWidgets.includes("volume")} onChange={() => toggleDockWidget("volume")} />
+                    <span className="slider"></span>
+                  </label>
+                </SettingRow>
+
+                <SettingRow icon={Sun} label={t("dock.widget.brightness")} desc={t("dock.widget.brightness.desc")}>
+                  <label className="toggle-switch">
+                    <input type="checkbox" checked={dockWidgets.includes("brightness")} onChange={() => toggleDockWidget("brightness")} />
+                    <span className="slider"></span>
+                  </label>
+                </SettingRow>
+
+                <SettingRow icon={Clock} label={t("dock.widget.clock")} desc={t("dock.widget.clock.desc")}>
+                  <label className="toggle-switch">
+                    <input type="checkbox" checked={dockWidgets.includes("clock")} onChange={() => toggleDockWidget("clock")} />
+                    <span className="slider"></span>
+                  </label>
+                </SettingRow>
+
+                <SettingRow icon={Wifi} label={t("dock.widget.quickToggles")} desc={t("dock.widget.quickToggles.desc")}>
+                  <label className="toggle-switch">
+                    <input type="checkbox" checked={dockWidgets.includes("quick-toggles")} onChange={() => toggleDockWidget("quick-toggles")} />
+                    <span className="slider"></span>
+                  </label>
+                </SettingRow>
+
+                <SettingRow icon={Cpu} label={t("dock.widget.systemStats")} desc={t("dock.widget.systemStats.desc")}>
+                  <label className="toggle-switch">
+                    <input type="checkbox" checked={dockWidgets.includes("system-stats")} onChange={() => toggleDockWidget("system-stats")} />
+                    <span className="slider"></span>
+                  </label>
+                </SettingRow>
+
+                <SettingRow icon={Music} label={t("dock.widget.media")} desc={t("dock.widget.media.desc")}>
+                  <label className="toggle-switch">
+                    <input type="checkbox" checked={dockWidgets.includes("media")} onChange={() => toggleDockWidget("media")} />
+                    <span className="slider"></span>
+                  </label>
+                </SettingRow>
+              </>
+            )}
           </SettingSection>
 
           {hiddenDockApps.length > 0 && (
